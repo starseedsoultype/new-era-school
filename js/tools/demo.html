@@ -71,6 +71,16 @@
         ['12.5 × 6', { op: 'mul', numbers: ['12.5', '6'] }]
       ]
     },
+    number_line: {
+      load: () => import('./number_line.js'),
+      examples: [
+        ['Squirrel on a tree', { orientation: 'vertical', scene: 'tree', range: [-5, 5], tick: 1, labels: 'direction', start: 0, marks: [{ at: 0, label: 'Hollow' }], moves: [4, -4] }],
+        ['Car on a road', { orientation: 'horizontal', scene: 'road', range: [-12, 12], tick: 1, labels: 'signed', start: 1, marks: [{ at: 1, label: 'Start' }], moves: [7], answer_params: { control: 'drag' } }],
+        ['Point with a slider, tenths', { orientation: 'horizontal', scene: 'line', range: [6, 10], tick: 1, snap: 0.1, labels: 'signed', start: 7, point: 'B', answer_params: { control: 'slider' } }],
+        ['Lift', { orientation: 'vertical', scene: 'elevator', range: [-9, 9], tick: 1, labels: 'direction', start: 0, marks: [{ at: 0, label: 'Lobby' }] }],
+        ['Thermometer', { orientation: 'vertical', scene: 'thermometer', range: [-12, 12], tick: 1, labels: 'signed', start: 5, marks: [{ at: 5, label: 'Start' }], moves: [-6], answer_params: { control: 'slider' } }]
+      ]
+    },
     sets: {
       load: () => import('./sets.js'),
       examples: [

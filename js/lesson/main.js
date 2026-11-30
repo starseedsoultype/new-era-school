@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const workspace = $("workspace");
 const answer = $("answer");
 const photo = $("photo");
-const ANSWER_TOOLS = new Set(["sets", "lines"]);
+const ANSWER_TOOLS = new Set(["sets", "lines", "number_line"]);
 const toolIds = new Set(["column", "sets", "lines", "fraction_bars", "number_line", "area_grid",
   "percent_bar", "balance", "cubes", "protractor"]);
 const titles = {
@@ -480,13 +480,15 @@ function render() {
     const text = step.type === "notebook" ? `${current.prompt} Write your work on paper.` : current.prompt;
     setText({ prompt: text });
     // Only one answer box ever: the tool is a picture of the numbers, or the explore mode after "I don't get it".
-    const picture = ["recall", "together", "solo"].includes(step.type) && current.tool_params && mode !== "answered";
+    // "use" gets the picture only when the task is answered in it: there is nothing to drag otherwise.
+    const picture = (["recall", "together", "solo"].includes(step.type)
+      || (step.type === "use" && current.tool_mode === "answer")) && current.tool_params && mode !== "answered";
     // Without a tool there is nothing to explore: show the plain task and keep the buttons.
     if (mode === "explore" && current.tool && current.tool_params) {
       sceneWithTool(key, titles[step.type], current.tool, current.tool_params, "explore", 0);
     } else if (mode === "explore") plainScene(key, titles[step.type], text);
     else if (picture) {
-      // Contract 3 and 6: a task with "tool_mode": "answer" (sets, lines) is answered in the tool: drag the elements,
+      // Contract 3 and 6: a task with "tool_mode": "answer" (sets, lines, number_line) is answered in the tool: drag,
       // then "> check" sends getState(). "answer_params" (optional) is the picture used only for answering.
       const inTool = current.tool_mode === "answer" && ANSWER_TOOLS.has(current.tool);
       const shown = inTool && current.tool_params.answer_params
@@ -510,7 +512,7 @@ function render() {
     } else {
       answer.hidden = false;
       // Real students get tasks without `answer`, so the label shows only where the task carries its kind (demo).
-      $("entry").placeholder = answerTool ? "or type the elements here" : current.answer?.type === "set" ? SET_HINT : "";
+      $("entry").placeholder = answerTool ? `or type ${current.tool === "number_line" ? "your answer" : "the elements"} here` : current.answer?.type === "set" ? SET_HINT : "";
       $("entry").required = !answerTool;
       helpPanel(step);
     }
@@ -524,16 +526,19 @@ function render() {
 
 answer.addEventListener("submit", event => {
   event.preventDefault();
-  let input = $("entry").value.trim();
+  // Lessons print the typographic minus (U+2212); the answer check expects the keyboard one.
+  let input = $("entry").value.trim().replace(/\u2212/g, "-");
   if (!input && answerTool) {
     // The tool holds the answer: elements of the chosen oval (or lines), joined as the `set` answer of section 3.
     if (!answerTouched) {
-      notice = "Move the elements first. If the answer is empty, type \u2205 or empty.";
+      notice = engine.current?.tool === "number_line" ? "Move it first, or type your answer."
+        : "Move the elements first. If the answer is empty, type \u2205 or empty.";
       render();
       return;
     }
+    // number_line gives one string; sets and lines give a list of elements.
     const value = tool?.getState?.()?.value ?? [];
-    input = value.length ? value.join(value.some(part => String(part).includes(",")) ? "; " : ", ") : "empty";
+    input = typeof value === "string" ? value : value.length ? value.join(value.some(part => String(part).includes(",")) ? "; " : ", ") : "empty";
   }
   if (!input) return;
   if (engine?.step.worked && !engine.current) {
