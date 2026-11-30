@@ -432,10 +432,13 @@ export default {
       wasValue.textContent = before() && !result ? '?' : money(100);
       chgValue.firstChild?.nodeType === 3 && chgValue.firstChild.remove();
       chgValue.prepend(document.createTextNode(hideChange ? '?' : (isDiscount() ? MINUS : '+') + fmt(model.pct) + '%'));
-      chgSub.textContent = (before() || model.derived) && !result ? '?' : (isDiscount() ? MINUS : '+') + money(model.pct);
-      nowValue.textContent = money(model.finalPct);
-      rowChg.style.opacity = model.pct === 0 ? 0 : values.change;
-      rowNow.style.opacity = model.pct === 0 ? 0 : knownNow ? 1 : values.result;
+      const chgShown = model.pct === 0 ? 0 : values.change;
+      const nowShown = model.pct === 0 ? 0 : knownNow ? 1 : values.result;
+      // A transparent row is still copied by "select all": no numbers in it until it is shown.
+      chgSub.textContent = chgShown < 0.01 ? '' : (before() || model.derived) && !result ? '?' : (isDiscount() ? MINUS : '+') + money(model.pct);
+      nowValue.textContent = nowShown < 0.01 ? '' : money(model.finalPct);
+      rowChg.style.opacity = chgShown;
+      rowNow.style.opacity = nowShown;
       rowChg.setAttribute('aria-hidden', model.pct === 0 || values.change < 0.5 ? 'true' : 'false');
       rowNow.setAttribute('aria-hidden', model.pct === 0 || (!knownNow && values.result < 0.5) ? 'true' : 'false');
     }
@@ -574,6 +577,21 @@ export default {
       if (!ui) return;
       if (interactive) paintExplore();
       else paintShow();
+      veil();
+    }
+
+    // A transparent label is still copied by "select all", and some of these are answers.
+    // So a label that cannot be seen keeps no text in the page until it is shown.
+    const veiled = new WeakMap();
+    function veil() {
+      for (const node of ui.svg.querySelectorAll('text')) {
+        let hidden = false;
+        for (let el = node; el && el !== ui.svg && !hidden; el = el.parentNode) {
+          hidden = el.hasAttribute('opacity') && Number(el.getAttribute('opacity')) < 0.01;
+        }
+        if (node.textContent !== '') veiled.set(node, node.textContent);
+        node.textContent = hidden ? '' : veiled.get(node) ?? '';
+      }
     }
 
     // ---------- status line ----------
