@@ -113,6 +113,7 @@ a.cmd-link .pre, a.cmd-link .suf { color: var(--term-green); white-space: pre; }
 .photos .verdict .sub, .photos .none { color: var(--term-muted); }
 .photos .fresh { border-left: 3px solid var(--term-amber); padding-left: .6rem; }
 .photos .row-actions { grid-column: auto; margin-top: .2rem; }
+.photos .decision { font-size: .9rem; color: var(--term-muted); }
 .photo-view { max-width: 96vw; max-height: 96vh; padding: .6rem; border: 1px solid var(--term-muted); background: #000; color: inherit; }
 .photo-view::backdrop { background: rgba(0, 0, 0, .8); }
 .photo-view img { display: block; max-width: 90vw; max-height: 80vh; margin: 0 auto .6rem; }

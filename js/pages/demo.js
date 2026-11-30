@@ -64,13 +64,13 @@ export function demoServer(role, options = {}) {
   state.photos = [
     { id: "p0000000-0000-4000-8000-000000000001", url: sheet("12 x 4 = 48", "#f6f1e4"), created_at: iso(20 * MIN),
       lesson_id: "M-003", lesson_number: 3, task_id: "S1-b-011", prompt: "Find the union of the sets A and B.",
-      model_verdict: null, reviewed: false },
+      model_verdict: null, reviewed: false, decision: null },
     { id: "p0000000-0000-4000-8000-000000000002", url: sheet("A ∩ B = {2, 5}", "#eef3e6"), created_at: iso(DAY + 10 * MIN),
       lesson_id: "M-002", lesson_number: 2, task_id: "S1-g-004", prompt: "Write the intersection of two sets.",
-      model_verdict: { correct: true, neat: true, comment: "Clear work, the common elements are found calmly." }, reviewed: false },
+      model_verdict: { correct: true, neat: true, comment: "Clear work, the common elements are found calmly." }, reviewed: false, decision: "accepted" },
     { id: "p0000000-0000-4000-8000-000000000003", url: sheet("?", "#f3e9e9"), created_at: iso(2 * DAY),
       lesson_id: "M-001", lesson_number: 1, task_id: "S1-a-002", prompt: "Which of the sets is a subset of the other?",
-      model_verdict: { correct: null, neat: false, comment: "The photo is dark, the solution is hard to see." }, reviewed: true },
+      model_verdict: { correct: null, neat: false, comment: "The photo is dark, the solution is hard to see." }, reviewed: true, decision: "rejected" },
   ];
   if (role === "parent") {
     state.redemptions.push({ id: "r0000000-0000-4000-8000-000000000002", stars: 37, status: "requested",
@@ -122,6 +122,17 @@ export function demoServer(role, options = {}) {
       if (!row) throw fail(403, "forbidden");
       row.reviewed = true;
       return { ok: true };
+    }
+    if (action === "photo_accept" || action === "photo_reject") {
+      need("parent");
+      const row = state.photos.find(p => p.id === fields.id);
+      if (!row) throw fail(403, "forbidden");
+      if (row.decision === null) {
+        row.decision = action === "photo_accept" ? "accepted" : "rejected";
+        if (row.decision === "accepted") state.earnedExtra += 3;
+      }
+      row.reviewed = true;
+      return { ok: true, decision: row.decision };
     }
     if (action === "give") {
       need("parent");

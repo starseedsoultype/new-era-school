@@ -54,6 +54,8 @@ function renderRequests() {
   }) : [h("li", { class: "empty" }, "Запросов пока нет.")]));
 }
 
+// The server sends null while the photo waits; an older server sends nothing, then no buttons and no claim.
+const DECISION_RU = { accepted: "работа принята", rejected: "отклонено, без звёзд", undefined: "" };
 const VERDICT_SHOWN = { true: "верно", false: "неверно" };
 
 function verdictLine(v) {
@@ -86,7 +88,12 @@ function renderPhotos() {
           .filter(Boolean).join(" \u00b7 ")),
       p.prompt ? h("span", { class: "text" }, p.prompt) : null,
       verdictLine(p.model_verdict),
-      p.reviewed ? null : h("span", { class: "row-actions" }, cmd("проверено", event => onPhoto(p, event.currentTarget)))
+      h("span", { class: "decision" }, DECISION_RU[p.decision] ?? "звёзды ждут вашего решения"),
+      p.decision === null
+        ? h("span", { class: "row-actions" },
+            cmd("принять ★ 3", event => onDecide(p, true, event.currentTarget)),
+            cmd("отклонить", event => onDecide(p, false, event.currentTarget), { secondary: true }))
+        : p.reviewed ? null : h("span", { class: "row-actions" }, cmd("проверено", event => onPhoto(p, event.currentTarget)))
     ))) : [h("li", { class: "empty" }, "Фото пока нет.")]));
 }
 
@@ -173,6 +180,10 @@ const onGiven = (row, button) => run(button, () => session.call("give", { id: ro
   `Отмечено: выдано ${num(row.stars)} ★.`, "Не удалось отметить. Проверьте соединение и попробуйте ещё раз.");
 const onPhoto = (row, button) => run(button, () => session.call("photo_reviewed", { id: row.id }),
   "Фото отмечено как проверенное.", "Не удалось отметить. Проверьте соединение и попробуйте ещё раз.");
+const onDecide = (row, accept, button) => run(button,
+  () => session.call(accept ? "photo_accept" : "photo_reject", { id: row.id }),
+  accept ? "Работа принята, звёзды начислены." : "Фото отклонено, звёзды не начислены.",
+  "Не удалось отметить. Проверьте соединение и попробуйте ещё раз.");
 const onSeen = (row, button) => run(button, () => session.call("seen", { id: row.id }),
   "Жалоба отмечена как просмотренная.", "Не удалось отметить. Проверьте соединение и попробуйте ещё раз.");
 

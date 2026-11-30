@@ -221,13 +221,13 @@ export class LessonEngine {
     try {
       const result = await this.teacher("notebook_check", { photo_path: this.pendingPhoto });
       this.mode = "answered";
-      this.stars += 3;
+      // Stars only for accepted work. A reply without photo_stars comes from the older function, which paid on upload.
+      if ((result.photo_stars ?? "awarded") === "awarded") this.stars += 3;
       return result.text;
     } catch {
       if (await this.api.photoRegistered(this.id, this.pendingPhoto).catch(() => false)) {
         this.mode = "answered";
-        this.stars += 3;
-        return "Your photo is ready for your parent to review.";
+        return "Your photo is saved. Your parent will check it. Stars come after the check.";
       }
       return "Your photo was uploaded. Retry the check or continue with the lesson.";
     }
