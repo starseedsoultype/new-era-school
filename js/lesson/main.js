@@ -176,17 +176,22 @@ function setScene(key, title, keepTool = false) {
   return true;
 }
 
-// Typing effect for explanation lines. The whole text is in the page from the start (readers and layout
-// see it at once); only the part not typed yet is transparent. ~25 ms per character, 1.5 s at most.
+// Typing effect for explanation lines. Only the typed part is in the page: text not typed yet is never
+// in the document, so "select all" cannot reveal it (complaint 28.11.2026). Screen readers get the whole
+// line from aria-label. ~25 ms per character, 1.5 s at most.
 const lineEl = $("line");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let lineKey = null;
 let typer = null;
 
+let lineText = "";
+
 function paintLine(text, count) {
+  lineText = text;
   const typed = Object.assign(document.createElement("span"), { className: "typed", textContent: text.slice(0, count) });
-  const rest = Object.assign(document.createElement("span"), { className: "rest", textContent: text.slice(count) });
-  lineEl.replaceChildren(typed, rest);
+  if (count < text.length) lineEl.setAttribute("aria-label", text);
+  else lineEl.removeAttribute("aria-label");
+  lineEl.replaceChildren(typed);
 }
 
 function stopTyping() {
@@ -197,7 +202,7 @@ function stopTyping() {
 function finishTyping() {
   if (!typer) return false;
   stopTyping();
-  paintLine(lineEl.textContent, lineEl.textContent.length);
+  paintLine(lineText, lineText.length);
   return true;
 }
 
@@ -205,6 +210,8 @@ function showLine(key, text) {
   if (!text) {
     stopTyping();
     lineKey = null;
+    lineText = "";
+    lineEl.removeAttribute("aria-label");
     lineEl.textContent = "";
     return;
   }
