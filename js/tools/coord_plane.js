@@ -312,7 +312,7 @@ export default {
       at.forEach((p, i) => {
         if (i !== f.flag) out += dot(g, p, 3.5, INK);
         const name = f.labels[i] + (labelSuffix ?? '');
-        const c = coords ? `${name}(${shown(p[0])}, ${shown(p[1])})` : name;
+        const c = coords ? `${name}(${shown(p[0])}; ${shown(p[1])})` : name;
         out += tag(g, p, c);
       });
       return out;
@@ -330,7 +330,7 @@ export default {
         // Two lines under the picture (split at the newline when drawn).
         return `${model.source} → ${model.centerLabel}: ${steps2(a)}.  ${model.centerLabel} → ${model.point}: ${steps2(b)}.\n${same ? `${model.centerLabel} is the midpoint of ${model.source}${model.point}!` : 'Make the two moves the same.'}`;
       }
-      if (model.play === 'point') return `${model.point} = (${shown(pos[0])}, ${shown(pos[1])})`;
+      if (model.play === 'point') return `${model.point} = (${shown(pos[0])}; ${shown(pos[1])})`;
       const [dx, dy] = off;
       const parts = [];
       if (dx) parts.push(`${plain(Math.abs(dx))} ${dx > 0 ? 'right' : 'left'}`);
@@ -352,7 +352,7 @@ export default {
       for (const pt of model.points) {
         if (!interactive && st.guides) body += guidesFor(g, pt.at, ACCENT);
         body += dot(g, pt.at, 6, pt.color);
-        body += tag(g, pt.at, !interactive && st.coords ? `${pt.label}(${shown(pt.at[0])}, ${shown(pt.at[1])})` : (!interactive && st.guides ? `${pt.label}(${shown(pt.at[0])}, ${shown(pt.at[1])})` : pt.label));
+        body += tag(g, pt.at, !interactive && st.coords ? `${pt.label}(${shown(pt.at[0])}; ${shown(pt.at[1])})` : (!interactive && st.guides ? `${pt.label}(${shown(pt.at[0])}; ${shown(pt.at[1])})` : pt.label));
       }
       if (model.figure && !interactive && model.center && drawnTurn > 0) {
         // Half-turn: the figure turns about O; its old place stays as a dashed outline with the old names.
