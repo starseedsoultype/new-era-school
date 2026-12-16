@@ -37,12 +37,23 @@ function normalize(params, mode) {
   const control = (answer.control ?? params.control) === 'slider' ? 'slider' : 'drag';
   const tickLabels = mode === 'answer' && labels === 'signed' ? answer.tick_labels ?? params.tick_labels ?? null : null;
   const clamp = v => Math.min(max, Math.max(min, v));
+  // Two handles: the student shades a segment of the line (see number_line.md, "Segment with two handles").
+  const pairOf = v => {
+    if (!Array.isArray(v) || v.length !== 2) throw new TypeError('segment and its moves need two numbers, [from, to].');
+    const [a, b] = v.map(n => clamp(Number(n)));
+    if (!Number.isFinite(a) || !Number.isFinite(b)) throw new TypeError('segment needs two numbers, [from, to].');
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const segment = params.segment == null ? null : pairOf(params.segment);
+  const ends = [0, 1].map(i => (params.ends ?? [])[i] === 'open' ? 'open' : 'closed');
   return {
+    segment, ends,
+    ask: ['integers', 'ends', 'count'].includes(params.ask) ? params.ask : 'integers',
     vertical, scene, min, max, tick, snap, labels, control, tickLabels,
     start: clamp(Number(params.start ?? 0)),
     point: params.point == null ? '' : String(params.point),
     marks: (params.marks ?? []).map(m => ({ at: Number(m.at), label: String(m.label ?? '') })),
-    moves: (params.moves ?? []).map(v => clamp(Number(v)))
+    moves: (params.moves ?? []).map(v => segment ? pairOf(v) : clamp(Number(v)))
   };
 }
 
@@ -57,6 +68,8 @@ export default {
     let model = normalize(params, mode);
     let value = model.start;
     let drawn = value;      // where the thing is painted; differs from value only during a show animation
+    let seg = model.segment ? [...model.segment] : null;   // two handles: seg[0] is always the lower end
+    let drawnSeg = seg ? [...seg] : null;
     let step = 0;
     let frame = 0;
     let dragging = null;
@@ -90,7 +103,23 @@ export default {
 
     const words = () => model.vertical ? { up: 'up', down: 'down' } : { up: 'right', down: 'left' };
 
+    // Whole numbers inside the shaded part; an open end is not included.
+    function integersIn(lo, hi) {
+      const out = [];
+      for (let k = Math.ceil(lo - 1e-6); k <= hi + 1e-6; k++) {
+        if ((near(k, lo) && model.ends[0] === 'open') || (near(k, hi) && model.ends[1] === 'open')) continue;
+        out.push(plain(k));
+      }
+      return out;
+    }
+
     function stateValue(v = value) {
+      if (seg) {
+        const [lo, hi] = seg;
+        if (model.ask === 'ends') return { type: 'choice', value: `${plain(lo)};${plain(hi)}` };
+        if (model.ask === 'count') return { type: 'int', value: String(integersIn(lo, hi).length) };
+        return { type: 'set', value: integersIn(lo, hi) };
+      }
       if (model.labels === 'direction') {
         const w = words();
         return { type: 'choice', value: near(v, 0) ? 'start' : `${plain(Math.abs(v))} ${v > 0 ? w.up : w.down}` };
@@ -102,6 +131,12 @@ export default {
     // The words under the picture. In "answer" there are none: the student has to count.
     function readout(v) {
       if (mode === 'answer' || model.labels === 'blank') return '';
+      if (seg) {
+        const [lo, hi] = drawnSeg;
+        if (near(lo, hi)) return model.ends.includes('open') ? 'Nothing is shaded' : `x = ${shown(lo)}`;
+        const sign = i => (model.ends[i] === 'open' ? '<' : '≤');
+        return `${shown(lo)} ${sign(0)} x ${sign(1)} ${shown(hi)}`;
+      }
       if (model.labels === 'direction') return stateValue(v).value;
       return shown(v) + (model.scene === 'thermometer' ? '°C' : '');
     }
@@ -233,6 +268,31 @@ export default {
       return out;
     }
 
+    // Two handles and the shaded part between them. Closed end: filled dot. Open end: hollow dot.
+    function segmentLayer(g) {
+      const [lo, hi] = drawnSeg;
+      const a = xy(g, lo);
+      const b = xy(g, hi);
+      let out = line(a, b, `stroke="${GREEN}" stroke-width="14" stroke-linecap="round"`)
+        + line(a, b, `stroke="var(--school-accent)" stroke-width="4" stroke-linecap="round"`);
+      drawnSeg.forEach((v, i) => {
+        const [x, y] = xy(g, v);
+        const open = model.ends[i] === 'open';
+        const dot = `<circle cx="${x}" cy="${y}" r="9" fill="${open ? 'var(--school-surface)' : 'var(--school-accent)'}" `
+          + `stroke="${open ? 'var(--school-accent)' : 'var(--school-surface)'}" stroke-width="${open ? 3 : 2.5}"/>`;
+        if (!interactive) { out += dot; return; }
+        // A handle: the dot plus a grip above it (beside it on a vertical line), easy to catch with a finger.
+        const [gx, gy] = model.vertical ? [x + 34, y] : [x, y - 34];
+        const grip = line([x, y], [gx, gy], `stroke="var(--school-accent)" stroke-width="2.5"`)
+          + `<rect x="${gx - 13}" y="${gy - 13}" width="26" height="26" rx="9" fill="var(--school-accent)" stroke="var(--school-surface)" stroke-width="2.5"/>`
+          + (model.vertical ? '' : line([gx - 4, gy - 5], [gx - 4, gy + 5], `stroke="var(--school-surface)" stroke-width="2"`)
+            + line([gx + 4, gy - 5], [gx + 4, gy + 5], `stroke="var(--school-surface)" stroke-width="2"`));
+        const focus = `<circle class="nl-focus" cx="${(x + gx) / 2}" cy="${(y + gy) / 2}" r="30" fill="transparent" stroke="var(--school-accent)" stroke-opacity="0.45" stroke-dasharray="3 4"/>`;
+        out += `<g class="nl-control" data-h="${i}">${grip}${dot}${focus}</g>`;
+      });
+      return out;
+    }
+
     // The moving thing. Its middle (or the pointer under it) sits exactly on its value.
     function thing(g) {
       const s = model.scene;
@@ -283,6 +343,13 @@ export default {
     }
 
     function describe() {
+      if (seg) {
+        const keys = model.vertical ? 'Up and Down arrows' : 'Left and Right arrows';
+        const numbers = model.tickLabels ? ` Numbers shown: ${model.tickLabels.map(shown).join(', ')}.` : '';
+        const marks_ = model.marks.length ? ` Marks: ${model.marks.map(m => m.label).join(', ')}.` : '';
+        return `Two handles mark the ends of the shaded part of a ${model.vertical ? 'vertical' : 'horizontal'} number line. `
+          + `There is a ${handleName(0)} handle and a ${handleName(1)} handle; Tab moves between them. Use ${keys}, Home and End.${numbers}${marks_}`;
+      }
       const anchors = model.marks.map(m => m.label).filter(Boolean);
       const what = { tree: 'the squirrel', road: 'the car', elevator: 'the lift', thermometer: 'the top of the red column', line: `point ${model.point}`.trim() }[model.scene];
       const keys = model.vertical ? 'Up and Down arrows' : 'Left and Right arrows';
@@ -291,32 +358,53 @@ export default {
       return `Move ${what} on a ${model.vertical ? 'vertical' : 'horizontal'} scale. Use ${keys}, Home and End.${numbers}${start}`;
     }
 
+    const handleName = i => (model.vertical ? ['bottom', 'top'] : ['left', 'right'])[i];
+
     function render() {
       if (destroyed) return;
       const focused = root.contains(document.activeElement) && document.activeElement.classList?.contains('nl-control');
+      const focusedHandle = focused ? document.activeElement.dataset.h : undefined;
       const g = geometry();
       svg.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`);
       svg.setAttribute('width', g.w);
       svg.setAttribute('height', g.h);
       const words_ = readout(drawn);
+      const picture = seg ? segmentLayer(g) : interactive ? control(g) : thing(g);
       const readoutY = model.vertical ? g.h - 12 : 186; // under the picture: lessons say so
       svg.innerHTML = `<rect width="${g.w}" height="${g.h}" rx="18" fill="var(--school-grid-bg, var(--school-page))"/>`
-        + background(g) + scale(g) + marks(g) + (interactive ? control(g) : thing(g))
+        + background(g) + scale(g) + marks(g) + picture
         + (words_ ? text(g.w / 2, readoutY, words_, 'class="nl-readout" text-anchor="middle" font-size="19" font-weight="700" fill="var(--school-ink)"') : '');
       if (!interactive) {
         svg.setAttribute('aria-label', `Number line. ${model.marks.map(m => m.label).join(', ')} ${words_}`.trim());
         return;
       }
       svg.setAttribute('aria-label', 'Number line');
-      const node = svg.querySelector('.nl-control');
-      node.setAttribute('tabindex', '0');
-      node.setAttribute('role', 'application');
-      node.setAttribute('aria-label', `${describe()}${mode === 'explore' && words_ ? ` Now: ${words_}.` : ''}`);
-      if (focused) node.focus({ preventScroll: true });
+      for (const node of svg.querySelectorAll('.nl-control')) {
+        node.setAttribute('tabindex', '0');
+        node.setAttribute('role', 'application');
+        const which = seg ? `${handleName(Number(node.dataset.h))[0].toUpperCase()}${handleName(Number(node.dataset.h)).slice(1)} handle. ` : '';
+        node.setAttribute('aria-label', `${which}${describe()}${mode === 'explore' && words_ ? ` Now: ${words_}.` : ''}`);
+      }
+      if (focused) (svg.querySelector(focusedHandle === undefined ? '.nl-control' : `.nl-control[data-h="${focusedHandle}"]`)
+        ?? svg.querySelector('.nl-control'))?.focus({ preventScroll: true });
     }
 
     function drawBar() {
       bar.replaceChildren();
+      if (seg) {
+        const [down, up] = model.vertical ? ['↓', '↑'] : ['←', '→'];
+        const w = words();
+        for (const [h, dir] of [[0, -1], [0, 1], [1, -1], [1, 1]]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = dir < 0 ? `${down} ${handleName(h)} end` : `${handleName(h)} end ${up}`;
+          button.dataset.dir = dir;
+          button.dataset.h = h;
+          button.setAttribute('aria-label', `Move the ${handleName(h)} end one step ${dir > 0 ? w.up : w.down}`);
+          bar.append(button);
+        }
+        return;
+      }
       const names = model.vertical ? [['↓ down', -1], ['↑ up', 1]] : [['← left', -1], ['right →', 1]];
       for (const [name, dir] of names) {
         const button = document.createElement('button');
@@ -338,6 +426,44 @@ export default {
       else if (model.tickLabels?.some(t => near(Number(t), value))) parts.push(`At ${shown(value)}.`);
       if (mode === 'explore' && readout(value)) parts.push(`${readout(value)}.`);
       return parts.join(' ');
+    }
+
+    // Segment: move one handle. The handles keep their order: if one passes the other, they swap names.
+    function moveHandle(which, next, message) {
+      const stop = toStop(next);
+      if (near(stop, seg[which])) return which;
+      seg[which] = stop;
+      if (seg[0] > seg[1]) { seg = [seg[1], seg[0]]; which = 1 - which; if (dragging) dragging.which = which; }
+      drawnSeg = [...seg];
+      render();
+      const focusedNow = svg.querySelector(`.nl-control[data-h="${which}"]`);
+      if (root.contains(document.activeElement) && document.activeElement.classList?.contains('nl-control')) focusedNow?.focus({ preventScroll: true });
+      if (message !== undefined) status.textContent = message(which);
+      onEvent('changed', stateValue());
+      return which;
+    }
+
+    function announceHandle(which, dir) {
+      const w = words();
+      const v = seg[which];
+      const atTick = near(v / model.tick, Math.round(v / model.tick));
+      const parts = [`${handleName(which)[0].toUpperCase()}${handleName(which).slice(1)} end: one step ${dir > 0 ? w.up : w.down}.`, atTick ? 'Long mark.' : 'Short mark.'];
+      const mark = model.marks.find(m => near(m.at, v));
+      if (mark) parts.push(`At ${mark.label}.`);
+      else if (model.tickLabels?.some(t => near(Number(t), v))) parts.push(`At ${shown(v)}.`);
+      if (near(seg[0], seg[1])) parts.push('The two ends meet.');
+      if (mode === 'explore' && readout(v)) parts.push(`${readout(v)}.`);
+      return parts.join(' ');
+    }
+
+    function stepHandle(which, dir) {
+      const before = seg[which];
+      const after = toStop(before + dir * model.snap);
+      if (near(after, before)) {
+        status.textContent = `The ${handleName(which)} end is at the ${model.vertical ? (dir > 0 ? 'top' : 'bottom') : (dir > 0 ? 'right end' : 'left end')} of the scale.`;
+        return;
+      }
+      moveHandle(which, after, h => announceHandle(h, dir));
     }
 
     function move(next, message) {
@@ -366,6 +492,20 @@ export default {
     if (interactive) {
       // The listeners sit on the <svg>, which stays; its content is redrawn on every move.
       svg.addEventListener('pointerdown', event => {
+        if (seg) {
+          if (dragging !== null) return;
+          event.preventDefault();
+          // A handle is taken where it is; a tap elsewhere on the picture brings the nearer handle there.
+          const v = pointerValue(event);
+          const grabbed = event.target.closest('.nl-control');
+          let which = grabbed ? Number(grabbed.dataset.h) : Math.abs(v - seg[0]) <= Math.abs(v - seg[1]) ? 0 : 1;
+          if (!grabbed && near(seg[0], seg[1])) which = v < seg[0] ? 0 : 1;
+          dragging = { id: event.pointerId, which };
+          svg.setPointerCapture(event.pointerId);
+          svg.querySelector(`.nl-control[data-h="${which}"]`)?.focus({ preventScroll: true });
+          if (!grabbed) moveHandle(which, v, h => `${handleName(h)[0].toUpperCase()}${handleName(h).slice(1)} end moved.`);
+          return;
+        }
         if (!event.target.closest('.nl-control') || dragging !== null) return;
         event.preventDefault();
         dragging = event.pointerId;
@@ -374,13 +514,23 @@ export default {
         if (model.control === 'slider') move(pointerValue(event));
       }, opt);
       svg.addEventListener('pointermove', event => {
-        if (event.pointerId === dragging) move(pointerValue(event));
+        if (seg && dragging?.id === event.pointerId) moveHandle(dragging.which, pointerValue(event));
+        else if (event.pointerId === dragging) move(pointerValue(event));
       }, opt);
       for (const type of ['pointerup', 'pointercancel']) {
-        svg.addEventListener(type, event => { if (event.pointerId === dragging) dragging = null; }, opt);
+        svg.addEventListener(type, event => { if (event.pointerId === dragging || dragging?.id === event.pointerId) dragging = null; }, opt);
       }
       svg.addEventListener('keydown', event => {
         const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+        if (seg) {
+          const which = Number(event.target.closest?.('.nl-control')?.dataset.h ?? 0);
+          if (dir) { event.preventDefault(); stepHandle(which, dir); }
+          if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            moveHandle(which, event.key === 'Home' ? model.min : model.max, h => `The ${handleName(h)} end is at the ${event.key === 'Home' ? 'first' : 'last'} mark of the scale.`);
+          }
+          return;
+        }
         if (dir) { event.preventDefault(); stepBy(dir); }
         if (event.key === 'Home' || event.key === 'End') {
           event.preventDefault();
@@ -390,7 +540,8 @@ export default {
       }, opt);
       bar.addEventListener('click', event => {
         const button = event.target.closest('button');
-        if (button) stepBy(Number(button.dataset.dir));
+        if (button && seg) stepHandle(Number(button.dataset.h), Number(button.dataset.dir));
+        else if (button) stepBy(Number(button.dataset.dir));
       }, opt);
       drawBar();
     }
@@ -411,6 +562,8 @@ export default {
         cancelAnimationFrame(frame);
         model = normalize(next, mode);
         value = drawn = model.start;
+        seg = model.segment ? [...model.segment] : null;
+        drawnSeg = seg ? [...seg] : null;
         step = 0;
         dragging = null;
         status.textContent = '';
@@ -422,8 +575,30 @@ export default {
         if (destroyed || mode !== 'show' || !Number.isFinite(n)) return;
         cancelAnimationFrame(frame);
         step = Math.max(0, Math.min(Math.trunc(n), model.moves.length));
-        value = step === 0 ? model.start : model.moves[step - 1];
         const still = api.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (seg) {
+          // Each frame grows from the starting segment, like a single thing moves from start.
+          const target = step === 0 ? [...model.segment] : [...model.moves[step - 1]];
+          seg = [...target];
+          if (still || step === 0 || document.hidden) { drawnSeg = [...target]; render(); }
+          else {
+            const begin = performance.now();
+            const from = model.segment;
+            const tickFrame = now => {
+              const t = Math.max(0, Math.min(1, (now - begin) / 900));
+              const e = 1 - (1 - t) ** 3;
+              drawnSeg = t === 1 ? [...target] : [from[0] + (target[0] - from[0]) * e, from[1] + (target[1] - from[1]) * e];
+              render();
+              if (t < 1) frame = requestAnimationFrame(tickFrame);
+            };
+            drawnSeg = [...from];
+            render();
+            frame = requestAnimationFrame(tickFrame);
+          }
+          onEvent('step', showSteps());
+          return;
+        }
+        value = step === 0 ? model.start : model.moves[step - 1];
         if (still || step === 0 || document.hidden) {
           drawn = value;
           render();

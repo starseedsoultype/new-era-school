@@ -9,9 +9,9 @@ const $ = id => document.getElementById(id);
 const workspace = $("workspace");
 const answer = $("answer");
 const photo = $("photo");
-const ANSWER_TOOLS = new Set(["sets", "lines", "number_line"]);
+const ANSWER_TOOLS = new Set(["sets", "lines", "number_line", "area_grid", "coord_plane"]);
 const toolIds = new Set(["column", "sets", "lines", "fraction_bars", "number_line", "area_grid",
-  "percent_bar", "balance", "cubes", "protractor"]);
+  "percent_bar", "coord_plane", "balance", "cubes", "protractor"]);
 const titles = {
   recall: "Warm up", explain: "See how it works", together: "Work together",
   solo: "Try it on your own", notebook: "Show your work", use: "Use what you learned",
@@ -519,7 +519,7 @@ function render() {
     } else {
       answer.hidden = false;
       // Real students get tasks without `answer`, so the label shows only where the task carries its kind (demo).
-      $("entry").placeholder = answerTool ? `or type ${current.tool === "number_line" ? "your answer" : "the elements"} here` : current.answer?.type === "set" ? SET_HINT : "";
+      $("entry").placeholder = answerTool ? `or type ${["number_line", "area_grid", "coord_plane"].includes(current.tool) ? "your answer" : "the elements"} here` : current.answer?.type === "set" ? SET_HINT : "";
       $("entry").required = !answerTool;
       helpPanel(step);
     }
@@ -538,7 +538,7 @@ answer.addEventListener("submit", event => {
   if (!input && answerTool) {
     // The tool holds the answer: elements of the chosen oval (or lines), joined as the `set` answer of section 3.
     if (!answerTouched) {
-      notice = engine.current?.tool === "number_line" ? "Move it first, or type your answer."
+      notice = ["number_line", "area_grid", "coord_plane"].includes(engine.current?.tool) ? "Move it first, or type your answer."
         : "Move the elements first. If the answer is empty, type \u2205 or empty.";
       render();
       return;

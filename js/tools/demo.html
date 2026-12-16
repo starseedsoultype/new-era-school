@@ -78,7 +78,11 @@
         ['Car on a road', { orientation: 'horizontal', scene: 'road', range: [-12, 12], tick: 1, labels: 'signed', start: 1, marks: [{ at: 1, label: 'Start' }], moves: [7], answer_params: { control: 'drag' } }],
         ['Point with a slider, tenths', { orientation: 'horizontal', scene: 'line', range: [6, 10], tick: 1, snap: 0.1, labels: 'signed', start: 7, point: 'B', answer_params: { control: 'slider' } }],
         ['Lift', { orientation: 'vertical', scene: 'elevator', range: [-9, 9], tick: 1, labels: 'direction', start: 0, marks: [{ at: 0, label: 'Lobby' }] }],
-        ['Thermometer', { orientation: 'vertical', scene: 'thermometer', range: [-12, 12], tick: 1, labels: 'signed', start: 5, marks: [{ at: 5, label: 'Start' }], moves: [-6], answer_params: { control: 'slider' } }]
+        ['Thermometer', { orientation: 'vertical', scene: 'thermometer', range: [-12, 12], tick: 1, labels: 'signed', start: 5, marks: [{ at: 5, label: 'Start' }], moves: [-6], answer_params: { control: 'slider' } }],
+        ['Segment −2 ≤ x ≤ 4 grows (show)', { orientation: 'horizontal', scene: 'line', range: [-8, 8], tick: 1, labels: 'signed', segment: [1, 1], moves: [[-2, 4]] }],
+        ['Two handles: shade a segment (answer: whole numbers)', { orientation: 'horizontal', scene: 'line', range: [-8, 8], tick: 1, labels: 'signed', segment: [0, 2] }],
+        ['Two handles, open left end (answer: how many)', { orientation: 'horizontal', scene: 'line', range: [-6, 6], tick: 1, labels: 'signed', segment: [-1, 1], ends: ['open', 'closed'], ask: 'count' }],
+        ['Two handles, ends as [a; b] (answer)', { orientation: 'horizontal', scene: 'line', range: [-10, 4], tick: 1, labels: 'signed', segment: [-3, -3], ask: 'ends', answer_params: { tick_labels: [-10, -5, 0] } }]
       ]
     },
     sets: {
@@ -139,6 +143,59 @@
         ['Triangle and a parallel', { points: [{ id: 'A', at: [3, 2], pos: 'sw' }, { id: 'B', at: [10, 2.8], pos: 'se' }, { id: 'C', at: [6, 8], pos: 'n' }],
           polygons: [{ points: ['A', 'B', 'C'], labels: ['A', 'B', 'C'] }],
           lines: [{ id: 'p', through: 'C', parallelTo: 'AB', color: 'blue', labelAt: 0.1 }], steps: ['frame', 'highlight'], highlight: ['p'] }]
+      ]
+    },
+    area_grid: {
+      load: () => import('./area_grid.js'),
+      examples: [
+        ['Count tiles: 4 by 3', { rects: [{ x: 0, y: 0, w: 4, h: 3 }], method: 'count' }],
+        ['Cut into rectangles (L-shape)', { rects: [{ x: 0, y: 0, w: 2, h: 3 }, { x: 0, y: 3, w: 5, h: 2 }], method: 'split',
+          split: [{ x: 0, y: 0, w: 2, h: 3 }, { x: 0, y: 3, w: 5, h: 2 }] }],
+        ['Complete and subtract', { rects: [{ x: 0, y: 0, w: 9, h: 4 }, { x: 6, y: 0, w: 3, h: 2, op: 'cut' }], method: 'subtract',
+          complete: { x: 0, y: 0, w: 9, h: 4 } }],
+        ['Explore: cut the L along the grid', { rects: [{ x: 0, y: 0, w: 3, h: 4 }, { x: 0, y: 4, w: 7, h: 2 }], labels: 'area', readout: true }],
+        ['Explore: slider cut', { rects: [{ x: 0, y: 0, w: 4, h: 5 }, { x: 4, y: 2, w: 3, h: 3 }], play: 'slider', readout: true }],
+        ['Explore: paint (counter on)', { rects: [{ x: 0, y: 0, w: 5, h: 2 }], play: 'paint', readout: true }],
+        ['Answer: paint the floor', { rects: [{ x: 0, y: 0, w: 4, h: 3 }, { x: 4, y: 1, w: 2, h: 2 }] }],
+        ['Answer: slider (left part is 15)', { rects: [{ x: 0, y: 0, w: 3, h: 3 }, { x: 3, y: 0, w: 4, h: 5 }], answer_params: { play: 'slider', readout: true } }],
+        ['Big floor 24 by 16 (no grid lines)', { rects: [{ x: 0, y: 0, w: 24, h: 16 }, { x: 0, y: 0, w: 5, h: 5, op: 'cut' }, { x: 18, y: 0, w: 6, h: 4, op: 'cut' }] }],
+        ['Letters at the sides: S = ab + cd', { rects: [{ x: 0, y: 3, w: 3, h: 2 }, { x: 3, y: 0, w: 4, h: 5 }], sides: 'none', method: 'split',
+          split: [{ x: 0, y: 3, w: 3, h: 2 }, { x: 3, y: 0, w: 4, h: 5 }],
+          side_labels: [{ from: [0, 5], to: [3, 5], label: 'b' }, { from: [0, 3], to: [0, 5], label: 'a' }, { from: [3, 5], to: [7, 5], label: 'c' }, { from: [7, 0], to: [7, 5], label: 'd' }] }],
+        ['Letters: complete and subtract', { rects: [{ x: 0, y: 3, w: 3, h: 2 }, { x: 3, y: 0, w: 4, h: 5 }], sides: 'none', method: 'subtract', complete: { x: 0, y: 0, w: 7, h: 5 },
+          side_labels: [{ from: [0, 0], to: [7, 0], label: 'b + c' }, { from: [7, 0], to: [7, 5], label: 'd' }, { from: [0, 0], to: [0, 3], label: 'd − a' }, { from: [0, 3], to: [0, 5], label: 'a' }, { from: [0, 5], to: [3, 5], label: 'b' }] }],
+        ['Pieces slide into a square (show)', { pieces: [{ shape: ['##', '#.'], at: [0, 0], to: [6, 0] }, { shape: ['.#', '##', '.#'], at: [2, 1], to: [7, 0] },
+          { shape: ['##'], at: [0, 3], to: [6, 2] }], target: { x: 6, y: 0, w: 3, h: 3 }, readout: true }],
+        ['Move pieces into the square (explore / answer)', { pieces: [{ shape: ['###', '###'], at: [0, 0] }, { shape: ['.#', '.#', '##'], at: [4, 0] },
+          { shape: ['##..', '####'], at: [0, 3] }], target: { x: 8, y: 1, w: 4, h: 4 }, readout: true }]
+      ]
+    },
+    coord_plane: {
+      load: () => import('./coord_plane.js'),
+      examples: [
+        ['Plain squared sheet: slide a triangle (show)', { axes: false, x: [-1, 11], y: [-1, 7],
+          figure: { points: [[1, 1], [4, 1], [2, 3]], labels: ['A', 'B', 'C'] }, shift: [5, 2], steps: ['shift_x', 'shift_y'] }],
+        ['Coordinates of points: guides (show)', { x: [-6, 6], y: [-5, 5], points: [{ id: 'A', at: [3, 2] }, { id: 'B', at: [-4, 3], color: 'green' }], steps: ['guides'] }],
+        ['Triangle slides by (4, -3) with coordinates (show)', { x: [-6, 8], y: [-5, 5],
+          figure: { points: [[-4, 3], [-1, 3], [-3, 5]], labels: ['A', 'B', 'C'] }, shift: [4, -3], steps: ['shift', 'coords'] }],
+        ['Explore: drag point P', { x: [-6, 6], y: [-5, 5], point: 'P', start: [1, 1] }],
+        ['Explore: sliders move a flag-shape', { x: [-3, 9], y: [-3, 6], axes: false,
+          figure: { points: [[0, 0], [3, 0], [3, 2], [0, 2]], labels: ['A', 'B', 'C', 'D'], flag: 0 }, play: 'sliders' }],
+        ['Answer: put the point at the target (type 3,-2)', { x: [-6, 6], y: [-5, 5], point: 'P', ask: 'point' }],
+        ['Answer: slide onto the dashed outline', { x: [-1, 11], y: [-1, 7], axes: false,
+          figure: { points: [[1, 1], [4, 1], [2, 3]], labels: ['A', 'B', 'C'] }, goal: { points: [[5, 3], [8, 3], [6, 5]] }, play: 'sliders', ask: 'shift' }],
+        ['Answer: coordinates of corner B after the move', { x: [-6, 8], y: [-5, 5],
+          figure: { points: [[-4, 3], [-1, 3], [-3, 5]], labels: ['A', 'B', 'C'] }, play: 'sliders', ask: 'corner', corner: 'B',
+          goal: { points: [[0, 0], [3, 0], [1, 2]] } }],
+        ['Centre O: each corner through O (show)', { axes: false, x: [0, 12], y: [0, 8], center: [6, 4],
+          figure: { points: [[2, 5], [5, 7], [4, 4]], labels: ['A', 'B', 'C'] }, steps: ['center_each', 'center_image'] }],
+        ['Half-turn about O (show)', { axes: false, x: [0, 12], y: [0, 8], center: [6, 4],
+          figure: { points: [[2, 5], [5, 7], [4, 4]], labels: ['A', 'B', 'C'], flag: 0 }, steps: ['half_turn'] }],
+        ['Explore: P symmetric to M about O (counts squares)', { axes: false, x: [0, 12], y: [0, 8], center: [6, 4],
+          points: [{ id: 'M', at: [3, 6] }], source: 'M', point: 'P', start: [8, 2] }],
+        ['Answer: which point is symmetric to A? (label)', { axes: false, x: [0, 12], y: [0, 8], center: [5, 4],
+          points: [{ id: 'A', at: [2, 6] }, { id: 'K', at: [8, 3], color: 'green' }, { id: 'L', at: [8, 2], color: 'green' }, { id: 'N', at: [7, 2], color: 'green' }],
+          point: 'P', start: [5, 6], ask: 'label', readout: false }]
       ]
     },
     percent_bar: {
